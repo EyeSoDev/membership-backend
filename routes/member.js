@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { insertMember } from '../db/member/insert_member.js';
-import { getMemberByLogin } from '../db/member/get_member.js';
+import { getMemberById, getMemberByLogin } from '../db/member/get_member.js';
 
 dotenv.config();
 
@@ -67,6 +67,44 @@ router.post('/login', async (req, res) => {
     });
 
     res.json({ message: 'Login successful' });
+  } catch (error) {
+    return res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Middleware for JWT verification
+export const authenticateJWT = (req, res, next) => {
+  // Get token from cookies
+  const token = req.cookies.access_token;
+
+  if (!token) {
+    return res.status(401).json({ message: 'Token missing' });
+  }
+
+  try {
+    // Verify token
+    const decoded = jwt.verify(token, JWT_SECRET);
+
+    // Attach member to request
+    req.member = decoded;
+
+    next();
+  } catch (error) {
+    return res.status(403).json({ message: 'Invalid or expired token' });
+  }
+};
+
+// Protected route - get member profile
+router.get('/profile', authenticateJWT, async (req, res) => {
+  try {
+    // get member profile from database
+    const result = await getMemberById(req.member.id);
+
+    if (!result) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
+
+    res.json(result);
   } catch (error) {
     return res.status(500).json({ message: 'Internal server error' });
   }
